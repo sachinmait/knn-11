@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KNN Interactive Lab</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Neo-Brutalism Styles - Consistent with previous labs */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #E0F2FE; /* Light Blue Background */
+        }
+        h1, h2, h3, h4 {
+            font-family: 'Archivo Black', sans-serif;
+        }
+        .neo-card {
+            border: 3px solid #000000;
+            transition: all 0.2s ease-in-out;
+            background-color: white;
+        }
+        .neo-button {
+            border: 3px solid #000000;
+            box-shadow: 4px 4px 0px #000000;
+            transition: all 0.2s ease-in-out;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .neo-button:hover {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #000000;
+        }
+        .neo-button:active {
+            transform: translate(4px, 4px);
+            box-shadow: 0px 0px 0px #000000;
+        }
+        .neo-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* Custom Inputs (Sliders) */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border: 3px solid black;
+            background: #F0C419;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 2px 2px 0px #000000;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #000;
+        }
+
+        /* Shadow Colors */
+        .shadow-purple { box-shadow: 6px 6px 0px #A855F7; }
+        .shadow-pink { box-shadow: 6px 6px 0px #EC4899; }
+        .shadow-orange { box-shadow: 6px 6px 0px #F97316; }
+        .shadow-teal { box-shadow: 6px 6px 0px #14B8A6; }
+
+        .correct { background-color: #84CC16 !important; color: black !important; }
+        .incorrect { background-color: #EF4444 !important; color: white !important; }
+
+        /* Animation for lines */
+        .neighbor-line {
+            stroke-dasharray: 5;
+            animation: dash 1s linear infinite;
+        }
+        @keyframes dash {
+            to { stroke-dashoffset: -10; }
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8 text-black">
+    <div class="max-w-5xl mx-auto">
+
+        <!-- Header -->
+        <header class="neo-card bg-black p-6 flex flex-col md:flex-row justify-between items-center border-4 border-pink-500 mb-8" style="border-color: #EC4899;">
+            <div>
+                <h1 class="text-3xl md:text-5xl text-white" style="text-shadow: 4px 4px 0px #F97316;">K-NEAREST NEIGHBORS</h1>
+                <p class="text-white mt-2 font-mono text-sm md:text-base">Machine Learning 101: Birds of a Feather Flock Together</p>
+            </div>
+            <div class="mt-4 md:mt-0 bg-white border-2 border-black p-2 font-mono text-xs md:text-sm font-bold shadow-[4px_4px_0px_#FFF]">
+                Vote by Majority
+            </div>
+        </header>
+
+        <!-- Intro Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- Concept Card -->
+            <section class="neo-card shadow-teal p-6">
+                <h2 class="text-2xl mb-4">What is it?</h2>
+                <p class="mb-4 font-medium">
+                    KNN is a simple algorithm that classifies a new data point based on the classes of its closest neighbors. It doesn't "learn" a model; it just memorizes the data and looks up similar items.
+                </p>
+                <div class="bg-teal-100 p-3 border-2 border-black font-mono text-sm">
+                    <span class="font-bold">Motto:</span> "Tell me who your friends are, and I'll tell you who you are."
+                </div>
+            </section>
+
+            <!-- The K Factor Card -->
+            <section class="neo-card shadow-orange p-6">
+                <h2 class="text-2xl mb-4">The "K" Factor</h2>
+                <div class="text-3xl font-bold mb-4 text-center bg-orange-100 border-2 border-black py-4">
+                    K = <span class="text-blue-600">Neighbors</span>
+                </div>
+                <ul class="space-y-2 text-sm font-bold">
+                    <li><span class="text-blue-600">Small K (e.g., 1):</span> Sensitive to noise/outliers. Jagged boundaries.</li>
+                    <li><span class="text-red-600">Large K (e.g., 15):</span> Smoother boundaries, but might miss local details.</li>
+                </ul>
+            </section>
+        </div>
+
+        <!-- Interactive Lab Section -->
+        <section class="neo-card shadow-purple bg-white mb-10 p-6 border-black">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                <h2 class="text-3xl">LAB: Classify the Fruit</h2>
+                <div class="bg-black text-white px-4 py-2 font-mono font-bold mt-2 md:mt-0 border-2 border-transparent">
+                    Prediction: <span id="prediction-display" class="text-gray-400">UNKNOWN</span>
+                </div>
+            </div>
+            
+            <p class="mb-6 font-medium">
+                <b>Scenario:</b> We have <span class="text-red-500 font-bold">Apples</span> and <span class="text-orange-500 font-bold">Oranges</span> plotted by Sweetness (X) and Crunchiness (Y). 
+                <br>1. <b>Click anywhere</b> on the graph to place a Mystery Fruit (?). 
+                <br>2. <b>Adjust K</b> to see how the neighbors vote!
+            </p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                
+                <!-- Graph Area -->
+                <div class="lg:col-span-2 bg-gray-50 border-2 border-black relative h-96 w-full cursor-crosshair" id="graph-container">
+                    <!-- SVG Graph -->
+                    <svg id="knn-graph" width="100%" height="100%" viewBox="0 0 400 300" preserveAspectRatio="none">
+                        <!-- Grid lines -->
+                        <defs>
+                            <pattern id="grid" width="40" height="30" patternUnits="userSpaceOnUse">
+                                <path d="M 40 0 L 0 0 0 30" fill="none" stroke="#ddd" stroke-width="1"/>
+                            </pattern>
+                        </defs>
+                        <rect width="100%" height="100%" fill="url(#grid)" />
+                        
+                        <!-- Axes -->
+                        <line x1="20" y1="280" x2="380" y2="280" stroke="black" stroke-width="2" /> <!-- X Axis -->
+                        <line x1="20" y1="280" x2="20" y2="20" stroke="black" stroke-width="2" />   <!-- Y Axis -->
+                        
+                        <!-- Connection Lines (Dynamic) -->
+                        <g id="connection-lines"></g>
+
+                        <!-- Existing Data Points (Dynamic) -->
+                        <g id="data-points"></g>
+
+                        <!-- Mystery Point (Dynamic) -->
+                        <g id="mystery-point-group" style="display: none;">
+                            <circle id="mystery-point-bg" cx="0" cy="0" r="10" fill="white" stroke="black" stroke-width="2" />
+                            <text id="mystery-point-text" x="0" y="0" text-anchor="middle" dy="4" font-family="monospace" font-weight="bold">?</text>
+                        </g>
+                    </svg>
+                    
+                    <!-- Labels -->
+                    <div class="absolute bottom-2 right-4 font-mono text-xs font-bold">Sweetness (X)</div>
+                    <div class="absolute top-4 left-4 font-mono text-xs font-bold">Crunchiness (Y)</div>
+                </div>
+
+                <!-- Controls Area -->
+                <div class="flex flex-col justify-center space-y-8 bg-purple-50 p-6 border-2 border-black">
+                    
+                    <!-- K Control -->
+                    <div>
+                        <div class="flex justify-between mb-2 font-bold font-mono">
+                            <label for="k-slider" class="text-blue-600">K VALUE</label>
+                            <span id="k-value">3</span>
+                        </div>
+                        <input type="range" id="k-slider" min="1" max="9" step="2" value="3">
+                        <p class="text-xs mt-1 text-gray-500">Odd numbers avoid ties (1, 3, 5...)</p>
+                    </div>
+
+                    <!-- Voting Results -->
+                    <div class="bg-white border-2 border-black p-4">
+                        <h4 class="font-bold text-sm mb-2 border-b-2 border-black pb-1">VOTE COUNT</h4>
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-red-500 font-bold">Apples:</span>
+                            <span id="apple-votes" class="font-mono text-xl">0</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-orange-500 font-bold">Oranges:</span>
+                            <span id="orange-votes" class="font-mono text-xl">0</span>
+                        </div>
+                    </div>
+
+                    <div class="text-xs font-mono text-gray-600 text-center">
+                        Tip: Try placing a point exactly between groups!
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Quiz Section -->
+        <section class="neo-card shadow-pink bg-white p-6 border-black">
+            <h2 class="text-3xl mb-4">Neighborly Quiz</h2>
+            <div id="quiz-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- JS will inject quiz -->
+            </div>
+        </section>
+
+        <footer class="mt-12 text-center font-mono text-sm opacity-60">
+            KNN Interactive Lab • Decoding AI Book
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- DATA CONFIGURATION ---
+            // Types: 'apple' (Red), 'orange' (Orange)
+            // Coordinates 0-100 scale ideally, mapped to 400x300
+            const rawData = [
+                // Apples (High Crunch, varies Sweetness)
+                {x: 10, y: 80, type: 'apple'},
+                {x: 20, y: 90, type: 'apple'},
+                {x: 25, y: 70, type: 'apple'},
+                {x: 15, y: 75, type: 'apple'},
+                {x: 35, y: 85, type: 'apple'},
+                
+                // Oranges (High Sweetness, varies Crunch)
+                {x: 80, y: 20, type: 'orange'},
+                {x: 90, y: 30, type: 'orange'},
+                {x: 75, y: 15, type: 'orange'},
+                {x: 85, y: 35, type: 'orange'},
+                {x: 70, y: 25, type: 'orange'},
+                
+                // Mixed / Boundary points
+                {x: 45, y: 45, type: 'apple'}, 
+                {x: 55, y: 55, type: 'orange'}
+            ];
+
+            // Canvas Config
+            const width = 400;
+            const height = 300;
+            const padding = 20;
+            const plotWidth = width - (padding * 2);
+            const plotHeight = height - (padding * 2);
+
+            // Scale Helpers (Input 0-100 -> Output SVG Coords)
+            const scaleX = (val) => padding + (val / 100) * plotWidth;
+            const scaleY = (val) => (height - padding) - (val / 100) * plotHeight;
+            // Inverse Scale (SVG Coords -> Input 0-100)
+            const invertX = (svgX) => ((svgX - padding) / plotWidth) * 100;
+            const invertY = (svgY) => ((height - padding - svgY) / plotHeight) * 100;
+
+            // DOM Elements
+            const svgEl = document.getElementById('knn-graph');
+            const dataPointsGroup = document.getElementById('data-points');
+            const connectionLinesGroup = document.getElementById('connection-lines');
+            const mysteryPointGroup = document.getElementById('mystery-point-group');
+            const mysteryPointBg = document.getElementById('mystery-point-bg');
+            const mysteryPointText = document.getElementById('mystery-point-text');
+            
+            const kSlider = document.getElementById('k-slider');
+            const kValueDisplay = document.getElementById('k-value');
+            const appleVotesDisplay = document.getElementById('apple-votes');
+            const orangeVotesDisplay = document.getElementById('orange-votes');
+            const predictionDisplay = document.getElementById('prediction-display');
+
+            // State
+            let mysteryPos = null; // {x, y} in 0-100 scale
+
+            // --- INITIAL RENDER ---
+            function renderDataPoints() {
+                dataPointsGroup.innerHTML = '';
+                rawData.forEach(pt => {
+                    const cx = scaleX(pt.x);
+                    const cy = scaleY(pt.y);
+                    const color = pt.type === 'apple' ? '#EF4444' : '#F97316'; // Red-500 : Orange-500
+                    
+                    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                    circle.setAttribute("cx", cx);
+                    circle.setAttribute("cy", cy);
+                    circle.setAttribute("r", 6);
+                    circle.setAttribute("fill", color);
+                    circle.setAttribute("stroke", "black");
+                    circle.setAttribute("stroke-width", "2");
+                    dataPointsGroup.appendChild(circle);
+                });
+            }
+            renderDataPoints();
+
+            // --- CORE LOGIC ---
+            function updateKNN() {
+                if (!mysteryPos) return;
+
+                const k = parseInt(kSlider.value);
+                kValueDisplay.textContent = k;
+
+                // 1. Calculate Distances
+                // Using Euclidean Distance: sqrt((x2-x1)^2 + (y2-y1)^2)
+                const distances = rawData.map(pt => {
+                    const dx = pt.x - mysteryPos.x;
+                    const dy = pt.y - mysteryPos.y;
+                    return {
+                        ...pt,
+                        dist: Math.sqrt(dx*dx + dy*dy)
+                    };
+                });
+
+                // 2. Sort by distance (ASC)
+                distances.sort((a, b) => a.dist - b.dist);
+
+                // 3. Get Top K Neighbors
+                const neighbors = distances.slice(0, k);
+
+                // 4. Vote
+                let appleCount = 0;
+                let orangeCount = 0;
+                neighbors.forEach(n => {
+                    if (n.type === 'apple') appleCount++;
+                    else orangeCount++;
+                });
+
+                // 5. Update UI Stats
+                appleVotesDisplay.textContent = appleCount;
+                orangeVotesDisplay.textContent = orangeCount;
+                
+                const result = appleCount > orangeCount ? 'APPLE' : 'ORANGE';
+                predictionDisplay.textContent = result;
+                predictionDisplay.className = appleCount > orangeCount ? 'text-red-500 font-bold' : 'text-orange-500 font-bold';
+                
+                // Color the mystery point
+                mysteryPointBg.setAttribute("fill", appleCount > orangeCount ? '#EF4444' : '#F97316');
+                mysteryPointText.textContent = "?"; // Could change to A or O
+
+                // 6. Draw Connection Lines
+                connectionLinesGroup.innerHTML = '';
+                const mX = scaleX(mysteryPos.x);
+                const mY = scaleY(mysteryPos.y);
+
+                neighbors.forEach(n => {
+                    const nX = scaleX(n.x);
+                    const nY = scaleY(n.y);
+                    
+                    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                    line.setAttribute("x1", mX);
+                    line.setAttribute("y1", mY);
+                    line.setAttribute("x2", nX);
+                    line.setAttribute("y2", nY);
+                    line.setAttribute("stroke", "black");
+                    line.setAttribute("stroke-width", "2");
+                    line.setAttribute("class", "neighbor-line");
+                    line.setAttribute("opacity", "0.4");
+                    connectionLinesGroup.appendChild(line);
+                });
+            }
+
+            // --- INTERACTION ---
+            
+            // Click on graph to place/move mystery point
+            svgEl.addEventListener('click', (e) => {
+                const rect = svgEl.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+
+                // Map pixel coords to SVG viewbox (handle resizing)
+                const svgX = (clickX / rect.width) * 400;
+                const svgY = (clickY / rect.height) * 300;
+
+                // Convert to data scale 0-100
+                mysteryPos = {
+                    x: invertX(svgX),
+                    y: invertY(svgY)
+                };
+
+                // Move Visual
+                mysteryPointGroup.style.display = 'block';
+                mysteryPointGroup.setAttribute("transform", `translate(${svgX}, ${svgY})`);
+                
+                updateKNN();
+            });
+
+            kSlider.addEventListener('input', updateKNN);
+
+
+            // --- QUIZ LOGIC ---
+            const quizData = [
+                {
+                    q: "What does 'K' represent in KNN?",
+                    options: ["Number of classes", "Number of nearest neighbors to check"],
+                    correct: 1
+                },
+                {
+                    q: "If K=1, how is the point classified?",
+                    options: ["By the single closest neighbor", "By the average of all points"],
+                    correct: 0
+                },
+                {
+                    q: "Does KNN require a training phase (building a model)?",
+                    options: ["Yes, extensive training", "No, it's a 'lazy learner'"],
+                    correct: 1
+                },
+                {
+                    q: "Why do we often use odd numbers for K?",
+                    options: ["To avoid ties in voting", "It's faster for computers"],
+                    correct: 0
+                }
+            ];
+
+            const quizContainer = document.getElementById('quiz-grid');
+
+            quizData.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = "bg-gray-50 border-2 border-black p-4";
+                
+                let buttonsHTML = '';
+                item.options.forEach((opt, i) => {
+                    buttonsHTML += `<button class="quiz-btn neo-button bg-white w-full text-left p-2 mb-2 text-sm" data-idx="${i}">${opt}</button>`;
+                });
+
+                card.innerHTML = `
+                    <p class="font-bold mb-3">Q${index+1}: ${item.q}</p>
+                    ${buttonsHTML}
+                    <p class="feedback font-mono font-bold text-sm hidden mt-2"></p>
+                `;
+
+                // Logic
+                const btns = card.querySelectorAll('.quiz-btn');
+                const feedback = card.querySelector('.feedback');
+
+                btns.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        btns.forEach(b => b.disabled = true); // Disable all
+                        const picked = parseInt(btn.dataset.idx);
+                        
+                        feedback.classList.remove('hidden');
+                        
+                        if(picked === item.correct) {
+                            btn.classList.add('correct');
+                            feedback.textContent = "CORRECT!";
+                            feedback.style.color = "#16a34a";
+                        } else {
+                            btn.classList.add('incorrect');
+                            feedback.textContent = "INCORRECT.";
+                            feedback.style.color = "#EF4444";
+                            btns[item.correct].classList.add('correct'); // Show right answer
+                        }
+                    });
+                });
+
+                quizContainer.appendChild(card);
+            });
+
+        });
+    </script>
+</body>
+</html>
